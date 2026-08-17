@@ -4,13 +4,51 @@ let formType = "espresso";
 let entriesCache = [];
 
 const apiKeyInput = document.getElementById("apiKey");
-apiKeyInput.value = localStorage.getItem("coffee_api_key") || "";
-apiKeyInput.addEventListener("input", () => {
-  localStorage.setItem("coffee_api_key", apiKeyInput.value.trim());
+
+function showApiKeySavedPlaceholder() {
+  apiKeyInput.type = 'text';
+  apiKeyInput.value = 'Access key saved';
+  apiKeyInput.dataset.saved = '1';
+}
+
+function showApiKeyEditable(val) {
+  apiKeyInput.type = 'password';
+  apiKeyInput.value = val || '';
+  delete apiKeyInput.dataset.saved;
+}
+
+// Initialize api key input: show placeholder if saved
+const storedKey = localStorage.getItem('coffee_api_key');
+if (storedKey) showApiKeySavedPlaceholder();
+else showApiKeyEditable('');
+
+apiKeyInput.addEventListener('focus', () => {
+  if (apiKeyInput.dataset.saved === '1') {
+    showApiKeyEditable(localStorage.getItem('coffee_api_key') || '');
+  }
+});
+
+apiKeyInput.addEventListener('blur', () => {
+  const val = apiKeyInput.value.trim();
+  if (!val) {
+    localStorage.removeItem('coffee_api_key');
+    showApiKeyEditable('');
+    return;
+  }
+  // Save and show placeholder (don't expose actual key)
+  localStorage.setItem('coffee_api_key', val);
+  showApiKeySavedPlaceholder();
   fetchEntries();
 });
 
+apiKeyInput.addEventListener('input', () => {
+  if (apiKeyInput.dataset.saved === '1') return; // ignore input when placeholder shown
+  // live-save while editing
+  try { localStorage.setItem('coffee_api_key', apiKeyInput.value.trim()); } catch (e) {}
+});
+
 function getApiKey() {
+  if (apiKeyInput.dataset && apiKeyInput.dataset.saved === '1') return localStorage.getItem('coffee_api_key') || '';
   return apiKeyInput.value.trim();
 }
 

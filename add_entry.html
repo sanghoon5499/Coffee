@@ -44,7 +44,22 @@
   <script>
     const API_BASE = "https://coffee-7anb.onrender.com";
     const apiKeyEl = document.getElementById('apiKeyLocal');
-    apiKeyEl.value = localStorage.getItem('coffee_api_key') || '';
+
+    function showApiKeySavedPlaceholderLocal() {
+      apiKeyEl.type = 'text';
+      apiKeyEl.value = 'Access key saved';
+      apiKeyEl.dataset.saved = '1';
+    }
+
+    function showApiKeyEditableLocal(val) {
+      apiKeyEl.type = 'password';
+      apiKeyEl.value = val || '';
+      delete apiKeyEl.dataset.saved;
+    }
+
+    const storedLocalKey = localStorage.getItem('coffee_api_key');
+    if (storedLocalKey) showApiKeySavedPlaceholderLocal();
+    else showApiKeyEditableLocal('');
 
     // Helper to map local input IDs to persistent keys (strip Local suffix)
     const prefKey = (id) => 'coffee_pref_' + id.replace(/Local$/, '');
@@ -61,13 +76,29 @@
       });
     });
 
-    // Save api key as user types
+    apiKeyEl.addEventListener('focus', () => {
+      if (apiKeyEl.dataset.saved === '1') showApiKeyEditableLocal(localStorage.getItem('coffee_api_key') || '');
+    });
+
+    apiKeyEl.addEventListener('blur', () => {
+      const v = apiKeyEl.value.trim();
+      if (!v) {
+        localStorage.removeItem('coffee_api_key');
+        showApiKeyEditableLocal('');
+        return;
+      }
+      localStorage.setItem('coffee_api_key', v);
+      showApiKeySavedPlaceholderLocal();
+    });
+
+    // Live save while editing
     apiKeyEl.addEventListener('input', () => {
+      if (apiKeyEl.dataset.saved === '1') return;
       try { localStorage.setItem('coffee_api_key', apiKeyEl.value.trim()); } catch(e) {}
     });
 
     document.getElementById('btnSubmit').addEventListener('click', async () => {
-      const key = apiKeyEl.value.trim();
+      const key = (apiKeyEl.dataset && apiKeyEl.dataset.saved === '1') ? localStorage.getItem('coffee_api_key') || '' : apiKeyEl.value.trim();
       const author = document.getElementById('authorLocal').value.trim();
       if (!key) return alert('Enter Access Key');
       if (!author) return alert('Author is required');
