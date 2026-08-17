@@ -1,5 +1,6 @@
 import os
 import psycopg2
+from psycopg2.extras import RealDictCursor
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -7,7 +8,6 @@ from typing import Optional
 
 app = FastAPI()
 
-# Enable CORS for GitHub Pages and local testing
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -57,15 +57,30 @@ class PourOverEntry(BaseModel):
 def get_db():
     return psycopg2.connect(DATABASE_URL)
 
+def verify_auth(x_api_key: str):
+    if x_api_key != APP_API_KEY:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
 @app.get("/")
 def read_root():
     return {"message": "Coffee Tracker API is live"}
 
+# --- Espresso Endpoints ---
+
+@app.get("/api/espresso")
+def get_all_espresso(x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
+    conn = get_db()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    cur.execute("SELECT * FROM espresso_entries ORDER BY brew_date DESC, id DESC LIMIT 100;")
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
+
 @app.post("/api/espresso")
-def log_espresso(data: EspressoEntry, x_api_key: str = Header(None)):
-    if x_api_key != APP_API_KEY:
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    
+def create_espresso(data: EspressoEntry, x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
     conn = get_db()
     cur = conn.cursor()
     cur.execute("""
@@ -76,11 +91,11 @@ def log_espresso(data: EspressoEntry, x_api_key: str = Header(None)):
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id;
     """, (
-        data.author, data.roast_date or None, data.brew_date or None, data.rest_period,
-        data.roaster, data.roast_level, data.beans, data.process, data.basket,
-        data.boiler_pressure, data.grind_size, data.grind_speed, data.dose,
-        data.output, data.ratio, data.preinfusion_time, data.overall_time,
-        data.score, data.notes
+        data.author, data.roast_date or None, data.brew_date or None, data.rest_period or None,
+        data.roaster or None, data.roast_level or None, data.beans or None, data.process or None,
+        data.basket or None, data.boiler_pressure, data.grind_size, data.grind_speed,
+        data.dose, data.output, data.ratio, data.preinfusion_time, data.overall_time,
+        data.score, data.notes or None
     ))
     new_id = cur.fetchone()[0]
     conn.commit()
@@ -88,11 +103,58 @@ def log_espresso(data: EspressoEntry, x_api_key: str = Header(None)):
     conn.close()
     return {"status": "success", "id": new_id}
 
+@app.put("/api/espresso/{entry_id}")
+def update_espresso(entry_id: int, data: EspressoEntry, x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""
+        UPDATE espresso_entries SET
+            author = %s, roast_date = %s, brew_date = %s, rest_period = %s,
+            roaster = %s, roast_level = %s, beans = %s, process = %s,
+            basket = %s, boiler_pressure = %s, grind_size = %s, grind_speed = %s,
+            dose = %s, output = %s, ratio = %s, preinfusion_time = %s,
+            overall_time = %s, score = %s, notes = %s
+        WHERE id = %s;
+    """, (
+        data.author, data.roast_date or None, data.brew_date or None, data.rest_period or None,
+        data.roaster or None, data.roast_level or None, data.beans or None, data.process or None,
+        data.basket or None, data.boiler_pressure, data.grind_size, data.grind_speed,
+        data.dose, data.output, data.ratio, data.preinfusion_time, data.overall_time,
+        data.score, data.notes or None, entry_id
+    ))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"status": "updated", "id": entry_id}
+
+@app.delete("/api/espresso/{entry_id}")
+def delete_espresso(entry_id: int, x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM espresso_entries WHERE id = %s;", (entry_id,))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"status": "deleted", "id": entry_id}
+
+# --- Pour Over Endpoints ---
+
+@app.get("/api/pourover")
+def get_all_pourover(x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
+    conn = get_db()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    cur.execute("SELECT * FROM pourover_entries ORDER BY created_at DESC LIMIT 100;")
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
+
 @app.post("/api/pourover")
-def log_pourover(data: PourOverEntry, x_api_key: str = Header(None)):
-    if x_api_key != APP_API_KEY:
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    
+def create_pourover(data: PourOverEntry, x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
     conn = get_db()
     cur = conn.cursor()
     cur.execute("""
@@ -102,12 +164,44 @@ def log_pourover(data: PourOverEntry, x_api_key: str = Header(None)):
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id;
     """, (
-        data.author, data.brewer, data.filter_type, data.roast_level, data.beans,
-        data.grind_setting, data.dose, data.output_ml, data.bloom_time,
-        data.num_pours, data.score, data.notes
+        data.author, data.brewer or None, data.filter_type or None, data.roast_level or None,
+        data.beans or None, data.grind_setting, data.dose, data.output_ml,
+        data.bloom_time, data.num_pours, data.score, data.notes or None
     ))
     new_id = cur.fetchone()[0]
     conn.commit()
     cur.close()
     conn.close()
     return {"status": "success", "id": new_id}
+
+@app.put("/api/pourover/{entry_id}")
+def update_pourover(entry_id: int, data: PourOverEntry, x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""
+        UPDATE pourover_entries SET
+            author = %s, brewer = %s, filter_type = %s, roast_level = %s,
+            beans = %s, grind_setting = %s, dose = %s, output_ml = %s,
+            bloom_time = %s, num_pours = %s, score = %s, notes = %s
+        WHERE id = %s;
+    """, (
+        data.author, data.brewer or None, data.filter_type or None, data.roast_level or None,
+        data.beans or None, data.grind_setting, data.dose, data.output_ml,
+        data.bloom_time, data.num_pours, data.score, data.notes or None, entry_id
+    ))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"status": "updated", "id": entry_id}
+
+@app.delete("/api/pourover/{entry_id}")
+def delete_pourover(entry_id: int, x_api_key: str = Header(None)):
+    verify_auth(x_api_key)
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM pourover_entries WHERE id = %s;", (entry_id,))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"status": "deleted", "id": entry_id}
