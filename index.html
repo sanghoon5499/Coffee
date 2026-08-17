@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coffee Brew Tracker</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; background: #f7f7f8; color: #1a1a1a; }
+    body { max-width: 540px; margin: 2rem auto; padding: 0 1rem; }
+    .card { background: white; padding: 1.5rem; border-radius: 8px; border: 1px solid #e2e2e4; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    h2 { margin-top: 0; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .tab-btn { flex: 1; padding: 0.6rem; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; font-weight: bold; }
+    .tab-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .full { grid-column: span 2; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem; }
+    input, select, textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9rem; }
+    button.submit { width: 100%; margin-top: 1.25rem; padding: 0.75rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+    button.submit:hover { background: #1d4ed8; }
+    #status { margin-top: 1rem; padding: 0.75rem; border-radius: 4px; display: none; text-align: center; }
+    .success { background: #dcfce7; color: #15803d; }
+    .error { background: #fee2e2; color: #b91c1c; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>Coffee Brew Logger</h2>
+
+  <!-- API Key Setup -->
+  <div style="margin-bottom: 1rem;">
+    <label>Access Key (Saved locally)</label>
+    <input type="password" id="apiKey" placeholder="Enter APP_API_KEY">
+  </div>
+
+  <!-- Method Selection -->
+  <div class="tabs">
+    <button class="tab-btn active" id="btn-espresso" onclick="setMode('espresso')">Espresso</button>
+    <button class="tab-btn" id="btn-pourover" onclick="setMode('pourover')">Pour Over</button>
+  </div>
+
+  <form id="brewForm">
+    <div class="grid">
+      <div>
+        <label>Author *</label>
+        <input type="text" id="author" required placeholder="Your name">
+      </div>
+      <div>
+        <label>Beans</label>
+        <input type="text" id="beans" placeholder="Origin / Name">
+      </div>
+
+      <!-- Espresso Specific Fields -->
+      <div class="espresso-only">
+        <label>Roast Date</label>
+        <input type="date" id="roast_date">
+      </div>
+      <div class="espresso-only">
+        <label>Rest Period</label>
+        <input type="text" id="rest_period" placeholder="e.g. 2w, 3d">
+      </div>
+      <div class="espresso-only">
+        <label>Roaster</label>
+        <input type="text" id="roaster" placeholder="Roastery">
+      </div>
+      <div class="espresso-only">
+        <label>Roast Level</label>
+        <input type="text" id="roast_level_esp" placeholder="Light / Med">
+      </div>
+      <div class="espresso-only">
+        <label>Process</label>
+        <input type="text" id="process" placeholder="Washed / Natural">
+      </div>
+      <div class="espresso-only">
+        <label>Basket</label>
+        <input type="text" id="basket" placeholder="18g / IMS">
+      </div>
+      <div class="espresso-only">
+        <label>Boiler Pressure (bar)</label>
+        <input type="number" step="0.1" id="boiler_pressure" placeholder="9.0">
+      </div>
+      <div class="espresso-only">
+        <label>Grind Size</label>
+        <input type="number" step="0.1" id="grind_size" placeholder="12.5">
+      </div>
+      <div class="espresso-only">
+        <label>Grind Speed (RPM)</label>
+        <input type="number" id="grind_speed" placeholder="1400">
+      </div>
+      <div class="espresso-only">
+        <label>Dose (g)</label>
+        <input type="number" step="0.1" id="dose_esp" placeholder="18.0">
+      </div>
+      <div class="espresso-only">
+        <label>Output (g)</label>
+        <input type="number" step="0.1" id="output_esp" placeholder="36.0">
+      </div>
+      <div class="espresso-only">
+        <label>Ratio</label>
+        <input type="number" step="0.01" id="ratio" placeholder="2.00">
+      </div>
+      <div class="espresso-only">
+        <label>Pre-infusion (s)</label>
+        <input type="number" id="preinfusion_time" placeholder="5">
+      </div>
+      <div class="espresso-only">
+        <label>Overall Time (s)</label>
+        <input type="number" id="overall_time" placeholder="28">
+      </div>
+
+      <!-- Pour Over Specific Fields -->
+      <div class="pourover-only" style="display: none;">
+        <label>Brewer</label>
+        <input type="text" id="brewer" placeholder="V60 / Kalita">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Filter</label>
+        <input type="text" id="filter_type" placeholder="Abaca / Hario">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Roast Level</label>
+        <input type="text" id="roast_level_po" placeholder="Light / Med">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Grind Setting</label>
+        <input type="number" step="0.1" id="grind_setting" placeholder="24.0">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Dose (g)</label>
+        <input type="number" step="0.1" id="dose_po" placeholder="15.0">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Output (mL)</label>
+        <input type="number" id="output_ml" placeholder="250">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Bloom Time (s)</label>
+        <input type="number" id="bloom_time" placeholder="45">
+      </div>
+      <div class="pourover-only" style="display: none;">
+        <label>Num Pours</label>
+        <input type="number" id="num_pours" placeholder="3">
+      </div>
+
+      <!-- Shared Fields -->
+      <div>
+        <label>Score (0-100)</label>
+        <input type="number" min="0" max="100" id="score" placeholder="88">
+      </div>
+      <div class="full">
+        <label>Notes</label>
+        <textarea id="notes" rows="2" placeholder="Taste notes, tweaks for next time..."></textarea>
+      </div>
+    </div>
+
+    <button type="submit" class="submit" id="submitBtn">Save Entry</button>
+  </form>
+
+  <div id="status"></div>
+</div>
+
+<script>
+  const API_BASE = "https://coffee-7anb.onrender.com";
+  let currentMode = "espresso";
+
+  // Retain API key & author locally
+  const keyInput = document.getElementById("apiKey");
+  const authorInput = document.getElementById("author");
+  keyInput.value = localStorage.getItem("coffee_api_key") || "";
+  authorInput.value = localStorage.getItem("coffee_author") || "";
+
+  keyInput.addEventListener("input", () => localStorage.setItem("coffee_api_key", keyInput.value));
+  authorInput.addEventListener("input", () => localStorage.setItem("coffee_author", authorInput.value));
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.getElementById("btn-espresso").classList.toggle("active", mode === "espresso");
+    document.getElementById("btn-pourover").classList.toggle("active", mode === "pourover");
+    
+    document.querySelectorAll(".espresso-only").forEach(el => el.style.display = mode === "espresso" ? "block" : "none");
+    document.querySelectorAll(".pourover-only").forEach(el => el.style.display = mode === "pourover" ? "block" : "none");
+  }
+
+  document.getElementById("brewForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const status = document.getElementById("status");
+    const btn = document.getElementById("submitBtn");
+    const apiKey = keyInput.value.trim();
+
+    if (!apiKey) {
+      alert("Please provide the Access Key");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerText = "Submitting...";
+    status.style.display = "none";
+
+    let payload = {};
+    const val = (id) => document.getElementById(id).value || null;
+    const num = (id) => document.getElementById(id).value ? Number(document.getElementById(id).value) : null;
+
+    if (currentMode === "espresso") {
+      payload = {
+        author: val("author"),
+        beans: val("beans"),
+        roast_date: val("roast_date"),
+        rest_period: val("rest_period"),
+        roaster: val("roaster"),
+        roast_level: val("roast_level_esp"),
+        process: val("process"),
+        basket: val("basket"),
+        boiler_pressure: num("boiler_pressure"),
+        grind_size: num("grind_size"),
+        grind_speed: num("grind_speed"),
+        dose: num("dose_esp"),
+        output: num("output_esp"),
+        ratio: num("ratio"),
+        preinfusion_time: num("preinfusion_time"),
+        overall_time: num("overall_time"),
+        score: num("score"),
+        notes: val("notes")
+      };
+    } else {
+      payload = {
+        author: val("author"),
+        beans: val("beans"),
+        brewer: val("brewer"),
+        filter_type: val("filter_type"),
+        roast_level: val("roast_level_po"),
+        grind_setting: num("grind_setting"),
+        dose: num("dose_po"),
+        output_ml: num("output_ml"),
+        bloom_time: num("bloom_time"),
+        num_pours: num("num_pours"),
+        score: num("score"),
+        notes: val("notes")
+      };
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/${currentMode}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.detail || "Request failed");
+
+      status.className = "success";
+      status.innerText = `Entry logged successfully (ID: ${data.id})`;
+      status.style.display = "block";
+      document.getElementById("notes").value = "";
+    } catch (err) {
+      status.className = "error";
+      status.innerText = `Error: ${err.message}`;
+      status.style.display = "block";
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "Save Entry";
+    }
+  });
+</script>
+</body>
+</html>
