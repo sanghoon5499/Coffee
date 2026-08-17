@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Add Coffee Entry</title>
+  <link rel="stylesheet" href="style.css">
+  <style>main{max-width:700px;margin:2rem auto;padding:1rem}</style>
+</head>
+<body>
+  <main>
+    <h1>Add Coffee Entry</h1>
+    <p style="color:var(--text-muted)">Use this page to create a new entry without the modal.</p>
+
+    <label>Access Key</label>
+    <input id="apiKeyLocal" class="key-input" placeholder="Enter Access Key">
+
+    <label style="margin-top:0.75rem">Brew Method</label>
+    <select id="methodSelect" style="padding:0.5rem;border:1px solid var(--border);">
+      <option value="espresso">Espresso</option>
+      <option value="pourover">Pour Over</option>
+    </select>
+
+    <label style="margin-top:0.75rem">Author *</label>
+    <input id="authorLocal">
+
+    <label>Beans</label>
+    <input id="beansLocal">
+
+    <label>Score</label>
+    <input type="number" id="scoreLocal" min="0" max="100">
+
+    <label>Notes</label>
+    <textarea id="notesLocal" rows="4"></textarea>
+
+    <div style="margin-top:1rem;display:flex;gap:0.5rem">
+      <button id="btnSubmit" class="btn btn-primary">Create</button>
+      <a href="index.html" class="btn btn-secondary">Back</a>
+    </div>
+
+    <div id="status" style="margin-top:0.75rem;color:var(--text-muted)"></div>
+  </main>
+
+  <script>
+    const API_BASE = "https://coffee-7anb.onrender.com";
+    const apiKeyEl = document.getElementById('apiKeyLocal');
+    apiKeyEl.value = localStorage.getItem('coffee_api_key') || '';
+
+    // Helper to map local input IDs to persistent keys (strip Local suffix)
+    const prefKey = (id) => 'coffee_pref_' + id.replace(/Local$/, '');
+
+    // Prefill stored preferences for fields on load
+    ['methodSelect','authorLocal','beansLocal','scoreLocal','notesLocal'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const stored = localStorage.getItem(prefKey(id));
+      if (stored !== null) el.value = stored;
+      // Save on input/change
+      el.addEventListener('input', () => {
+        try { localStorage.setItem(prefKey(id), el.value || ''); } catch(e) {}
+      });
+    });
+
+    // Save api key as user types
+    apiKeyEl.addEventListener('input', () => {
+      try { localStorage.setItem('coffee_api_key', apiKeyEl.value.trim()); } catch(e) {}
+    });
+
+    document.getElementById('btnSubmit').addEventListener('click', async () => {
+      const key = apiKeyEl.value.trim();
+      const author = document.getElementById('authorLocal').value.trim();
+      if (!key) return alert('Enter Access Key');
+      if (!author) return alert('Author is required');
+
+      const payload = {
+        author: author,
+        beans: document.getElementById('beansLocal').value || null,
+        score: document.getElementById('scoreLocal').value ? Number(document.getElementById('scoreLocal').value) : null,
+        notes: document.getElementById('notesLocal').value || null
+      };
+
+      try {
+        const method = document.getElementById('methodSelect').value;
+        const res = await fetch(`${API_BASE}/api/${method}`, {
+          method: 'POST',
+          headers: { 'Content-Type':'application/json', 'x-api-key': key },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Create failed');
+        localStorage.setItem('coffee_api_key', key);
+        // Persist the current values as preferences (already saved on input, but ensure final values)
+        ['methodSelect','authorLocal','beansLocal','scoreLocal','notesLocal'].forEach(id => {
+          const el = document.getElementById(id);
+          try { localStorage.setItem(prefKey(id), el.value || ''); } catch(e) {}
+        });
+
+        document.getElementById('status').innerText = 'Created successfully — return to list.';
+      } catch (err) {
+        document.getElementById('status').innerText = `Error: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
