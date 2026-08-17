@@ -38,6 +38,10 @@ class EntryData(BaseModel):
 def health():
     return {"status": "ok"}
 
+@app.get("/")
+def read_root():
+    return {"message": "Coffee Tracker API is live"}
+
 @app.post("/api/entries")
 def create_entry(data: EntryData, x_api_key: str = Header(None)):
     if x_api_key != APP_API_KEY:
